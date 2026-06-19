@@ -244,6 +244,13 @@ static void dispatch(const json_value *req)
 
     log_debug("<-- method=%s%s", method, is_notification ? " (notification)" : "");
 
+    /* A request without an id is a JSON-RPC notification: the server MUST NOT
+     * reply. None of our notifications (notifications/initialized, .../cancelled)
+     * require action, so ignore them uniformly. */
+    if (is_notification) {
+        return;
+    }
+
     if (strcmp(method, "initialize") == 0) {
         handle_initialize(id, params);
     } else if (strcmp(method, "tools/list") == 0) {
@@ -252,12 +259,8 @@ static void dispatch(const json_value *req)
         handle_tools_call(id, params);
     } else if (strcmp(method, "ping") == 0) {
         send_result(id, json_new_object());
-    } else if (strncmp(method, "notifications/", 14) == 0) {
-        /* e.g. notifications/initialized, notifications/cancelled — no reply. */
     } else {
-        if (!is_notification) {
-            send_error(id, RPC_METHOD_NOT_FOUND, "method not found");
-        }
+        send_error(id, RPC_METHOD_NOT_FOUND, "method not found");
     }
 }
 

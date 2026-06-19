@@ -224,8 +224,38 @@ static graph_node *find_device_by_uuid(graph *g, const char *uuid)
     return NULL;
 }
 
+/* A driver that exports only the required symbols (no UUID/memory/util/procs/
+ * MIG). The backend must degrade gracefully: devices appear with just the
+ * fields it could read, nothing crashes. */
+static void test_degraded(void)
+{
+    nvml_api api;
+    memset(&api, 0, sizeof(api));
+    api.device_get_count = m_count;
+    api.device_get_handle_by_index = m_handle;
+    api.device_get_name = m_name;
+    api.procs_version = NVML_PROCS_NONE; /* no process enumeration */
+
+    graph *g = graph_new();
+    CHECK(nvml_populate_with(&api, g) == 0);
+    CHECK(count_type(g, NODE_DEVICE) == 2);   /* both devices still listed */
+    CHECK(count_type(g, NODE_PROCESS) == 0);  /* but no process info */
+    CHECK(count_type(g, NODE_ALLOCATION) == 0);
+
+    graph_node *d = graph_node_at(g, 0);
+    CHECK(d->type == NODE_DEVICE);
+    /* Model came from the required get_name; memory was unreadable so omitted
+     * (absent, not zero). */
+    CHECK(json_object_get(d->props, "model") != NULL);
+    CHECK(json_object_get(d->props, "mem_total_bytes") == NULL);
+    CHECK(json_object_get(d->props, "uuid") == NULL);
+    graph_free(g);
+}
+
 int main(void)
 {
+    test_degraded();
+
     nvml_api api;
     build_mock(&api);
 

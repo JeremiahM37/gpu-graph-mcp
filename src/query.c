@@ -63,7 +63,10 @@ static int tokenize(const char *s, token *toks, int max, const char **err)
             n++;
             continue;
         }
-        if (strchr("()[]:,.=<>-", *p)) {
+        /* A '-' immediately before a digit starts a negative number literal
+         * (e.g. WHERE d.x > -5); otherwise '-' is punctuation ("-[", "]->"). */
+        int neg_number = (*p == '-' && isdigit((unsigned char)p[1]));
+        if (!neg_number && strchr("()[]:,.=<>-", *p)) {
             t->text[0] = *p++;
             t->text[1] = '\0';
             n++;

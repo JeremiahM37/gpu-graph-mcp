@@ -278,9 +278,15 @@ json_value *json_clone(const json_value *v)
 /* Parser                                                                  */
 /* ----------------------------------------------------------------------- */
 
+/* Bound recursion so a malicious/buggy client cannot crash the server with
+ * deeply nested input (e.g. "[[[[...]]]]"). Real JSON — and MCP messages in
+ * particular — are shallow; 200 is far above any legitimate need. */
+#define JSON_MAX_DEPTH 200
+
 typedef struct {
     const char *p;
     const char *end;
+    int depth;
 } parser;
 
 static void skip_ws(parser *ps)
@@ -587,7 +593,7 @@ static json_value *parse_object(parser *ps)
     }
 }
 
-static json_value *parse_value(parser *ps)
+static json_value *parse_value_inner(parser *ps)
 {
     skip_ws(ps);
     if (ps->p >= ps->end) {
@@ -615,12 +621,25 @@ static json_value *parse_value(parser *ps)
     }
 }
 
+/* Depth-guarded entry to the recursive descent: rejects pathologically nested
+ * input instead of overflowing the C stack. */
+static json_value *parse_value(parser *ps)
+{
+    if (ps->depth >= JSON_MAX_DEPTH) {
+        return NULL;
+    }
+    ps->depth++;
+    json_value *v = parse_value_inner(ps);
+    ps->depth--;
+    return v;
+}
+
 json_value *json_parse(const char *text, size_t len)
 {
     if (!text) {
         return NULL;
     }
-    parser ps = { text, text + len };
+    parser ps = { text, text + len, 0 };
     json_value *v = parse_value(&ps);
     if (!v) {
         return NULL;

@@ -91,6 +91,28 @@ int main(void)
     CHECK(runs_on == 3); /* 4242->d0, 4242->d1, 8888->d0 */
 
     graph_free(g);
+
+    /* Edge: empty/whitespace CSV yields no nodes and no crash. */
+    graph *e = graph_new();
+    CHECK(smi_parse_devices("", e) == 0);
+    CHECK(smi_parse_devices("\n  \n", e) == 0);
+    CHECK(count_type(e, NODE_DEVICE) == 0);
+    graph_free(e);
+
+    /* Edge: a malformed (too-short) GPU line is skipped, not crashed. */
+    graph *s = graph_new();
+    CHECK(smi_parse_devices("0, GPU-x, only, three\n", s) == 0);
+    CHECK(count_type(s, NODE_DEVICE) == 0);
+    graph_free(s);
+
+    /* Edge: a compute-app referencing a UUID we never saw still wires up a
+     * device node for it (so the process isn't silently dropped). */
+    graph *u = graph_new();
+    CHECK(smi_parse_procs("1234, app, 128, GPU-unknown\n", u) == 0);
+    CHECK(count_type(u, NODE_PROCESS) == 1);
+    CHECK(count_type(u, NODE_DEVICE) == 1);
+    graph_free(u);
+
     printf("smi tests: %d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

@@ -91,13 +91,28 @@ static void send_error(const json_value *id, int code, const char *message)
 /* Method handlers                                                          */
 /* ----------------------------------------------------------------------- */
 
+/* MCP protocol revisions we actually implement (wire-compatible set). */
+static int known_protocol(const char *v)
+{
+    static const char *const known[] = {"2024-11-05", "2025-03-26",
+                                         "2025-06-18", NULL};
+    for (int i = 0; known[i]; i++) {
+        if (strcmp(v, known[i]) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static void handle_initialize(const json_value *id, const json_value *params)
 {
-    const char *proto =
+    const char *requested =
         json_as_string(json_object_get(params, "protocolVersion"));
-    if (!proto) {
-        proto = MCP_PROTOCOL_VERSION;
-    }
+    /* Echo the client's version only if we support it; otherwise advertise our
+     * latest and let the client decide (per the MCP spec). */
+    const char *proto = (requested && known_protocol(requested))
+                            ? requested
+                            : MCP_PROTOCOL_VERSION;
 
     json_value *result = json_new_object();
     if (!result) {

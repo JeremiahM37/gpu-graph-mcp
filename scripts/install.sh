@@ -40,7 +40,7 @@ resolve_tag() {
     if [ "$VERSION" != "latest" ]; then
         echo "$VERSION"; return
     fi
-    curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null \
+    curl -fsSL -m 15 "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null \
         | grep -oE '"tag_name"\s*:\s*"[^"]+"' | head -1 | cut -d'"' -f4
 }
 
@@ -68,7 +68,7 @@ installed=0
 if [ -n "${tag:-}" ]; then
     url="https://github.com/$REPO/releases/download/$tag/$asset"
     info "Fetching $asset ($tag)"
-    if curl -fsSL "$url" -o "$BINDIR/$BIN" 2>/dev/null; then
+    if curl -fsSL -m 60 "$url" -o "$BINDIR/$BIN" 2>/dev/null; then
         chmod +x "$BINDIR/$BIN"
         installed=1
     fi

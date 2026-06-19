@@ -38,6 +38,7 @@ add_library(gpugraph_core STATIC
     src/nvml_backend.c
     src/smi_backend.c
     src/amd_backend.c
+    src/query.c
     src/tools.c
     src/mcp.c)
 target_include_directories(gpugraph_core PUBLIC
@@ -75,7 +76,7 @@ if(GPU_GRAPH_BUILD_TESTS)
     enable_testing()
 
     # Each unit test links the core library and runs as a ctest case.
-    foreach(t json graph nvml_backend smi)
+    foreach(t json graph nvml_backend smi query)
         add_executable(test_${t} tests/test_${t}.c)
         target_link_libraries(test_${t} PRIVATE gpugraph_core)
         target_compile_options(test_${t} PRIVATE ${GPU_GRAPH_WARNINGS})

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(gpu_graph_mcp
-    VERSION 0.0.1
+    VERSION 0.1.0
     DESCRIPTION "Knowledge-graph MCP server for GPU/accelerator state"
     LANGUAGES C)
 

@@ -1,0 +1,23 @@
+# Build artifacts
+/build/
+*.o
+*.a
+*.so
+*.out
+
+# Homelab dev helper (host<->LXC sync), not part of the project
+/sync.sh
+
+# Editor/OS noise
+*.swp
+*~
+.DS_Store
+.cache/
+compile_commands.json
+
+# CMake
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+Testing/

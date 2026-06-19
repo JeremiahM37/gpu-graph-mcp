@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    name: build & test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (with sanitizers + warnings-as-errors)
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DGPU_GRAPH_ASAN=ON \
+            -DGPU_GRAPH_WERROR=ON
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  leak-check:
+    name: valgrind leak check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install valgrind
+        run: sudo apt-get update && sudo apt-get install -y valgrind
+
+      - name: Configure (no ASAN; valgrind instead)
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DGPU_GRAPH_WERROR=ON
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Valgrind on unit tests
+        run: |
+          valgrind --error-exitcode=1 --leak-check=full \
+            --errors-for-leak-kinds=all ./build/test_json
+
+      - name: Valgrind on a full protocol session
+        run: |
+          printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' \
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+            '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"hello","arguments":{"name":"ci"}}}' \
+          | valgrind --error-exitcode=1 --leak-check=full \
+              --errors-for-leak-kinds=all ./build/gpu-graph-mcp

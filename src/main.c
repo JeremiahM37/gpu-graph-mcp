@@ -1,0 +1,55 @@
+/*
+ * gpu-graph-mcp — entry point.
+ *
+ * A pure-C, zero-runtime-dependency MCP server that indexes the live state of
+ * GPU/accelerator hardware into a queryable knowledge graph. Phase 1 wires up
+ * the MCP stdio transport and a trivial connectivity tool.
+ */
+#include <stdio.h>
+#include <string.h>
+
+#include "log.h"
+#include "mcp.h"
+
+static void print_usage(const char *argv0)
+{
+    fprintf(stderr,
+            "Usage: %s [options]\n"
+            "\n"
+            "A knowledge-graph MCP server for GPU/accelerator state.\n"
+            "Speaks the MCP stdio transport (JSON-RPC 2.0 on stdin/stdout).\n"
+            "\n"
+            "Options:\n"
+            "  -v, --verbose   Enable debug logging (stderr).\n"
+            "      --version   Print version and exit.\n"
+            "  -h, --help      Show this help and exit.\n"
+            "\n"
+            "Environment:\n"
+            "  GPU_GRAPH_LOG   error|warn|info|debug|trace (default: info)\n",
+            argv0);
+}
+
+int main(int argc, char **argv)
+{
+    log_init_from_env();
+
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
+            print_usage(argv[0]);
+            return 0;
+        }
+        if (strcmp(argv[i], "--version") == 0) {
+            printf("%s %s\n", MCP_SERVER_NAME, MCP_SERVER_VERSION);
+            return 0;
+        }
+        if (strcmp(argv[i], "-v") == 0 || strcmp(argv[i], "--verbose") == 0) {
+            log_set_level(LOG_DEBUG);
+            continue;
+        }
+        fprintf(stderr, "unknown option: %s\n", argv[i]);
+        print_usage(argv[0]);
+        return 2;
+    }
+
+    return mcp_run();
+}

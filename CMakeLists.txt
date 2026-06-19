@@ -37,6 +37,7 @@ add_library(gpugraph_core STATIC
     src/nvml_loader.c
     src/nvml_backend.c
     src/smi_backend.c
+    src/amd_backend.c
     src/tools.c
     src/mcp.c)
 target_include_directories(gpugraph_core PUBLIC
@@ -80,6 +81,14 @@ if(GPU_GRAPH_BUILD_TESTS)
         target_compile_options(test_${t} PRIVATE ${GPU_GRAPH_WARNINGS})
         add_test(NAME ${t} COMMAND test_${t})
     endforeach()
+
+    # The AMD test runs against a captured sysfs snapshot (no GPU needed).
+    add_executable(test_amd tests/test_amd.c)
+    target_link_libraries(test_amd PRIVATE gpugraph_core)
+    target_compile_options(test_amd PRIVATE ${GPU_GRAPH_WARNINGS})
+    target_compile_definitions(test_amd PRIVATE
+        AMD_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/amd-strix-halo/sys")
+    add_test(NAME amd COMMAND test_amd)
 
     # Black-box protocol test driven by a shell script + the real binary.
     find_program(BASH_PROGRAM bash)

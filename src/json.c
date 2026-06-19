@@ -706,7 +706,14 @@ static void sb_put_number(sbuf *sb, double n)
     if (n == floor(n) && fabs(n) < 1e15) {
         snprintf(buf, sizeof(buf), "%lld", (long long)n);
     } else {
-        snprintf(buf, sizeof(buf), "%.17g", n);
+        /* Shortest decimal that round-trips back to the same double, so e.g.
+         * 28.011 prints as "28.011" rather than "28.010999999999999". */
+        for (int prec = 1; prec <= 17; prec++) {
+            snprintf(buf, sizeof(buf), "%.*g", prec, n);
+            if (strtod(buf, NULL) == n) {
+                break;
+            }
+        }
     }
     sb_puts(sb, buf);
 }

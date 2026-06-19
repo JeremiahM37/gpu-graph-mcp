@@ -10,11 +10,12 @@
  * NVIDIA hardware is never double-counted. */
 extern const gpu_backend nvidia_nvml_backend;
 extern const gpu_backend nvidia_smi_backend;
-/* amd_sysfs_backend is registered in M3. */
+extern const gpu_backend amd_sysfs_backend;
 
 static const gpu_backend *const g_backends[] = {
     &nvidia_nvml_backend,
     &nvidia_smi_backend,
+    &amd_sysfs_backend,
 };
 
 const gpu_backend *const *backend_list(size_t *count)

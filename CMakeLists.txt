@@ -31,9 +31,17 @@ endif()
 add_library(gpugraph_core STATIC
     src/json.c
     src/log.c
+    src/graph.c
+    src/procinfo.c
+    src/backend.c
+    src/nvml_loader.c
+    src/nvml_backend.c
+    src/smi_backend.c
     src/tools.c
     src/mcp.c)
-target_include_directories(gpugraph_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(gpugraph_core PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/nvml)
 target_compile_definitions(gpugraph_core PUBLIC _GNU_SOURCE)
 target_compile_options(gpugraph_core PRIVATE ${GPU_GRAPH_WARNINGS})
 # libm for floor/fabs/isnan in the JSON number serializer.
@@ -41,6 +49,8 @@ find_library(MATH_LIBRARY m)
 if(MATH_LIBRARY)
     target_link_libraries(gpugraph_core PUBLIC ${MATH_LIBRARY})
 endif()
+# libdl for dlopen-ing NVML at runtime (empty on macOS).
+target_link_libraries(gpugraph_core PUBLIC ${CMAKE_DL_LIBS})
 
 if(GPU_GRAPH_ASAN)
     target_compile_options(gpugraph_core PUBLIC
@@ -62,10 +72,14 @@ install(TARGETS gpu-graph-mcp RUNTIME DESTINATION bin)
 # ---- Tests -----------------------------------------------------------------
 if(GPU_GRAPH_BUILD_TESTS)
     enable_testing()
-    add_executable(test_json tests/test_json.c)
-    target_link_libraries(test_json PRIVATE gpugraph_core)
-    target_compile_options(test_json PRIVATE ${GPU_GRAPH_WARNINGS})
-    add_test(NAME json COMMAND test_json)
+
+    # Each unit test links the core library and runs as a ctest case.
+    foreach(t json graph nvml_backend smi)
+        add_executable(test_${t} tests/test_${t}.c)
+        target_link_libraries(test_${t} PRIVATE gpugraph_core)
+        target_compile_options(test_${t} PRIVATE ${GPU_GRAPH_WARNINGS})
+        add_test(NAME ${t} COMMAND test_${t})
+    endforeach()
 
     # Black-box protocol test driven by a shell script + the real binary.
     find_program(BASH_PROGRAM bash)

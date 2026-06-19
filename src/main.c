@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "backend.h"
 #include "log.h"
 #include "mcp.h"
 
@@ -51,5 +52,7 @@ int main(int argc, char **argv)
         return 2;
     }
 
-    return mcp_run();
+    int rc = mcp_run();
+    backend_shutdown();
+    return rc;
 }

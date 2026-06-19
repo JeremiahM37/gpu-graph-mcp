@@ -45,13 +45,20 @@ resolve_tag() {
 }
 
 build_from_source() {
-    info "No prebuilt asset; building from source (needs cmake + a C compiler)."
+    info "Building from source (needs cmake + a C compiler)."
     command -v cmake >/dev/null || err "cmake not found"
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
-    info "Cloning $REPO"
-    git clone --depth 1 "https://github.com/$REPO" "$tmp/src"
-    cmake -S "$tmp/src" -B "$tmp/build" -DCMAKE_BUILD_TYPE=Release >/dev/null
+    if [ -n "${GPU_GRAPH_SRC:-}" ]; then
+        info "Using local source $GPU_GRAPH_SRC"
+        src="$GPU_GRAPH_SRC"
+    else
+        command -v git >/dev/null || err "git not found"
+        info "Cloning $REPO"
+        git clone --depth 1 "https://github.com/$REPO" "$tmp/src"
+        src="$tmp/src"
+    fi
+    cmake -S "$src" -B "$tmp/build" -DCMAKE_BUILD_TYPE=Release -DGPU_GRAPH_BUILD_TESTS=OFF >/dev/null
     cmake --build "$tmp/build" --parallel >/dev/null
     install -m 0755 "$tmp/build/$BIN" "$BINDIR/$BIN"
 }

@@ -1,6 +1,7 @@
 #include "tools.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "backend.h"
@@ -35,13 +36,32 @@ static json_value *tool_hello(const json_value *arguments, int *is_error)
 /* Graph query helpers                                                      */
 /* ----------------------------------------------------------------------- */
 
+/* Read a node id argument that may be a JSON number or a numeric string
+ * (LLM clients sometimes stringify integers). GRAPH_INVALID_ID if absent. */
+static uint32_t arg_node_id(const json_value *args, const char *key)
+{
+    const json_value *v = json_object_get(args, key);
+    if (json_is(v, JSON_NUMBER)) {
+        double d = json_as_number(v, -1);
+        return d >= 0 ? (uint32_t)d : GRAPH_INVALID_ID;
+    }
+    const char *s = json_as_string(v);
+    if (s && *s) {
+        char *end = NULL;
+        long n = strtol(s, &end, 10);
+        if (*end == '\0' && n >= 0) {
+            return (uint32_t)n;
+        }
+    }
+    return GRAPH_INVALID_ID;
+}
+
 /* Resolve a device node id from arguments: `id` (node id) or `uuid` (string).
  * Returns GRAPH_INVALID_ID if not found / not specified. */
 static uint32_t resolve_device(graph *g, const json_value *args)
 {
-    const json_value *idv = json_object_get(args, "id");
-    if (json_is(idv, JSON_NUMBER)) {
-        uint32_t id = (uint32_t)json_as_number(idv, -1);
+    uint32_t id = arg_node_id(args, "id");
+    if (id != GRAPH_INVALID_ID) {
         graph_node *n = graph_get_node(g, id);
         if (n && n->type == NODE_DEVICE) {
             return id;
@@ -254,9 +274,8 @@ static json_value *tool_get_processes(const json_value *args, int *is_error)
     if (!g) {
         return json_new_array();
     }
-    const json_value *dv = json_object_get(args, "device_id");
-    int filter = json_is(dv, JSON_NUMBER);
-    uint32_t dev = filter ? (uint32_t)json_as_number(dv, -1) : GRAPH_INVALID_ID;
+    uint32_t dev = arg_node_id(args, "device_id");
+    int filter = dev != GRAPH_INVALID_ID;
     int summary = want_summary(args);
 
     json_value *arr = json_new_array();
@@ -287,12 +306,10 @@ static json_value *tool_get_allocations(const json_value *args, int *is_error)
     if (!g) {
         return json_new_array();
     }
-    const json_value *dv = json_object_get(args, "device_id");
-    const json_value *pv = json_object_get(args, "process_id");
-    int dfilter = json_is(dv, JSON_NUMBER);
-    int pfilter = json_is(pv, JSON_NUMBER);
-    uint32_t dev = dfilter ? (uint32_t)json_as_number(dv, -1) : GRAPH_INVALID_ID;
-    uint32_t proc = pfilter ? (uint32_t)json_as_number(pv, -1) : GRAPH_INVALID_ID;
+    uint32_t dev = arg_node_id(args, "device_id");
+    uint32_t proc = arg_node_id(args, "process_id");
+    int dfilter = dev != GRAPH_INVALID_ID;
+    int pfilter = proc != GRAPH_INVALID_ID;
     int summary = want_summary(args);
 
     json_value *arr = json_new_array();

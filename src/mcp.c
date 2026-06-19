@@ -119,8 +119,12 @@ static void handle_initialize(const json_value *id, const json_value *params)
 
     json_object_set_string(
         result, "instructions",
-        "Query the GPU/accelerator knowledge graph instead of parsing raw "
-        "nvidia-smi/rocm-smi text. (Phase 1: connectivity only.)");
+        "Query the live GPU/accelerator knowledge graph instead of parsing raw "
+        "nvidia-smi/rocm-smi text. Start with get_devices (add "
+        "format=\"summary\" for a compact view), then get_device/get_processes/"
+        "get_allocations to drill in, or query_graph for relational questions "
+        "(e.g. MATCH (p:Process)-[:RUNS_ON]->(d:Device) WHERE d.vendor=\"amd\" "
+        "RETURN p, d). Node ids are stable within one response.");
 
     log_info("initialize: client protocolVersion=%s", proto);
     send_result(id, result);

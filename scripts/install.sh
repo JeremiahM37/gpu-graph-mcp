@@ -85,8 +85,8 @@ esac
 
 cat <<EOF
 
-Register with Claude Code:
-    claude mcp add gpu-graph -- $BINDIR/$BIN
+Register with Claude Code (user scope = available in every project):
+    claude mcp add -s user gpu-graph -- $BINDIR/$BIN
 
 Or add to an MCP client config:
     { "mcpServers": { "gpu-graph": { "command": "$BINDIR/$BIN" } } }

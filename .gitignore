@@ -1,5 +1,6 @@
-# Build artifacts
-/build/
+# Build artifacts (build/, build-asan/, build-vg/, out-of-tree variants)
+/build*/
+build/
 *.o
 *.a
 *.so

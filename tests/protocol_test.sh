@@ -41,6 +41,6 @@ echo "$OUT" | grep -q 'hello.*world' || fail "tools/call did not return hello wo
 echo "$OUT" | grep -q 'greeting_for.*Strix' || fail "tools/call did not echo argument"
 echo "$OUT" | grep -q '"isError":false' || fail "tool result missing isError:false"
 # get_devices must return a JSON array (text content starting with '[').
-echo "$OUT" | grep -q 'text\\":\\"\[' || fail "get_devices did not return a JSON array"
+echo "$OUT" | grep -qF '"text":"[' || fail "get_devices did not return a JSON array"
 
 echo "PROTOCOL TEST PASS ($LINES responses)"

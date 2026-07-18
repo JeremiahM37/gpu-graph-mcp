@@ -44,7 +44,10 @@ add_library(gpugraph_core STATIC
 target_include_directories(gpugraph_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/nvml)
-target_compile_definitions(gpugraph_core PUBLIC _GNU_SOURCE)
+target_compile_definitions(gpugraph_core PUBLIC
+    _GNU_SOURCE
+    # Single-source the server version from project(... VERSION) above.
+    MCP_SERVER_VERSION="${PROJECT_VERSION}")
 target_compile_options(gpugraph_core PRIVATE ${GPU_GRAPH_WARNINGS})
 # libm for floor/fabs/isnan in the JSON number serializer.
 find_library(MATH_LIBRARY m)

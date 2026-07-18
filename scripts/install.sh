@@ -18,6 +18,7 @@ BINDIR="$PREFIX/bin"
 BIN="gpu-graph-mcp"
 
 info() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
 err() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
 os="$(uname -s)"
@@ -35,6 +36,8 @@ esac
 asset="${BIN}-${plat_os}-${plat_arch}"
 
 mkdir -p "$BINDIR"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
 
 resolve_tag() {
     if [ "$VERSION" != "latest" ]; then
@@ -44,11 +47,37 @@ resolve_tag() {
         | grep -oE '"tag_name"\s*:\s*"[^"]+"' | head -1 | cut -d'"' -f4
 }
 
+# Verify $1 (a file in $tmp) against the release's SHA256SUMS. Returns 0 on a
+# confirmed match, 1 when no checksum is available (caller decides), and hard-
+# fails on an actual mismatch — a bad digest is never OK to install.
+verify_checksum() {
+    local file="$1" sums_url="$2" line
+    if ! curl -fsSL -m 30 "$sums_url" -o "$tmp/SHA256SUMS" 2>/dev/null; then
+        warn "release has no SHA256SUMS; cannot verify $asset"
+        return 1
+    fi
+    line="$(grep -E "^[0-9a-fA-F]{64}[[:space:]]+\*?${asset}\$" "$tmp/SHA256SUMS" || true)"
+    if [ -z "$line" ]; then
+        warn "SHA256SUMS has no entry for $asset; cannot verify"
+        return 1
+    fi
+    if command -v sha256sum >/dev/null 2>&1; then
+        (cd "$(dirname "$file")" && printf '%s\n' "$line" | sha256sum -c - >/dev/null 2>&1) \
+            || err "checksum mismatch for $asset — refusing to install (corrupted or tampered download)"
+    elif command -v shasum >/dev/null 2>&1; then
+        (cd "$(dirname "$file")" && printf '%s\n' "$line" | shasum -a 256 -c - >/dev/null 2>&1) \
+            || err "checksum mismatch for $asset — refusing to install (corrupted or tampered download)"
+    else
+        warn "neither sha256sum nor shasum found; cannot verify $asset"
+        return 1
+    fi
+    info "Checksum verified ($(printf '%s' "$line" | cut -c1-12)...)"
+    return 0
+}
+
 build_from_source() {
     info "Building from source (needs cmake + a C compiler)."
     command -v cmake >/dev/null || err "cmake not found"
-    tmp="$(mktemp -d)"
-    trap 'rm -rf "$tmp"' EXIT
     if [ -n "${GPU_GRAPH_SRC:-}" ]; then
         info "Using local source $GPU_GRAPH_SRC"
         src="$GPU_GRAPH_SRC"
@@ -66,11 +95,18 @@ build_from_source() {
 tag="$(resolve_tag || true)"
 installed=0
 if [ -n "${tag:-}" ]; then
-    url="https://github.com/$REPO/releases/download/$tag/$asset"
+    base="https://github.com/$REPO/releases/download/$tag"
     info "Fetching $asset ($tag)"
-    if curl -fsSL -m 60 "$url" -o "$BINDIR/$BIN" 2>/dev/null; then
-        chmod +x "$BINDIR/$BIN"
-        installed=1
+    if curl -fsSL -m 60 "$base/$asset" -o "$tmp/$asset" 2>/dev/null; then
+        # Only install a binary whose SHA-256 matches the release's SHA256SUMS.
+        # Unverifiable (no sums / no tool) falls back to building from source;
+        # an actual mismatch aborts inside verify_checksum.
+        if verify_checksum "$tmp/$asset" "$base/SHA256SUMS"; then
+            install -m 0755 "$tmp/$asset" "$BINDIR/$BIN"
+            installed=1
+        else
+            warn "falling back to a source build"
+        fi
     fi
 fi
 [ "$installed" -eq 1 ] || build_from_source

@@ -235,6 +235,17 @@ static void dispatch(const json_value *req)
     const json_value *params = json_object_get(req, "params");
     int is_notification = (id == NULL);
 
+    /* An "id" member that is present but not a string or number (e.g. an
+     * explicit null, which MCP forbids and JSON-RPC 2.0 discourages) makes the
+     * message neither a valid request nor a notification. Reply with an
+     * invalid-request error whose id is null, as the spec prescribes when the
+     * request id is unusable — never echo the bogus id as if it were valid. */
+    if (id && !json_is(id, JSON_STRING) && !json_is(id, JSON_NUMBER)) {
+        send_error(NULL, RPC_INVALID_REQUEST,
+                   "request id must be a string or number");
+        return;
+    }
+
     if (!method) {
         if (!is_notification) {
             send_error(id, RPC_INVALID_REQUEST, "missing method");

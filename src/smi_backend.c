@@ -201,8 +201,14 @@ int smi_parse_procs(const char *csv, graph *g)
 /* popen plumbing + backend registration                                    */
 /* ----------------------------------------------------------------------- */
 
+/* Never buffer more than this much command output. Even absurd multi-GPU CSV
+ * dumps are a few KiB; anything approaching the cap is a runaway or hostile
+ * command, not data worth parsing. */
+#define RUN_CAPTURE_MAX (4u * 1024 * 1024)
+
 /* Read all of a command's stdout into a heap string (caller frees). NULL on
- * failure. */
+ * failure, if the command exits non-zero (its output is not trustworthy
+ * CSV), or if the output exceeds RUN_CAPTURE_MAX. */
 static char *run_capture(const char *cmd)
 {
     FILE *fp = popen(cmd, "r");
@@ -218,6 +224,13 @@ static char *run_capture(const char *cmd)
     size_t r;
     char chunk[1024];
     while ((r = fread(chunk, 1, sizeof(chunk), fp)) > 0) {
+        if (len + r + 1 > RUN_CAPTURE_MAX) {
+            log_warn("smi: output exceeded %u bytes, discarding: %s",
+                     RUN_CAPTURE_MAX, cmd);
+            free(buf);
+            pclose(fp);
+            return NULL;
+        }
         if (len + r + 1 > cap) {
             while (len + r + 1 > cap) {
                 cap *= 2;
@@ -236,8 +249,12 @@ static char *run_capture(const char *cmd)
     buf[len] = '\0';
     int rc = pclose(fp);
     if (rc != 0) {
-        log_debug("smi: command exited non-zero (%d): %s", rc, cmd);
-        /* Still return what we captured; caller tolerates empty. */
+        /* Whatever a failing nvidia-smi printed is not the CSV we asked for;
+         * parsing it would fabricate graph nodes from error text. */
+        log_debug("smi: command exited non-zero (%d), discarding output: %s",
+                  rc, cmd);
+        free(buf);
+        return NULL;
     }
     return buf;
 }
@@ -257,7 +274,11 @@ static int command_on_path(const char *name)
     for (char *dir = strtok_r(copy, ":", &save); dir;
          dir = strtok_r(NULL, ":", &save)) {
         char full[1024];
-        snprintf(full, sizeof(full), "%s/%s", dir, name);
+        int w = snprintf(full, sizeof(full), "%s/%s", dir, name);
+        if (w < 0 || (size_t)w >= sizeof(full)) {
+            /* Truncated path would be checked against the wrong file. */
+            continue;
+        }
         if (access(full, X_OK) == 0) {
             found = 1;
             break;

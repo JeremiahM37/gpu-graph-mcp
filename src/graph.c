@@ -1,3 +1,27 @@
+/*
+ * In-memory typed knowledge graph — the data model every backend populates
+ * and every tool queries.
+ *
+ * Node identity & upsert: a node is identified by its (type, natural key)
+ * pair, e.g. (NODE_DEVICE, "gpu:GPU-<uuid>") or (NODE_PROCESS, "proc:<pid>").
+ * graph_upsert_node() returns the existing node for a known pair and only
+ * then creates one, which is how independent backends (NVML, nvidia-smi,
+ * AMD sysfs) converge on a single node per real-world entity: the first
+ * backend creates it, later ones merge properties into the same props
+ * object. Numeric node ids are assigned in insertion order and are stable
+ * for the lifetime of one graph instance only — a graph is a per-snapshot
+ * value (build, query, free), so ids must never be persisted across
+ * snapshots. Edges are (type, from-id, to-id) triples;
+ * graph_add_edge_unique() dedupes identical triples so re-runs don't stack
+ * parallel edges.
+ *
+ * Projection: graph_node_to_json() flattens a node's props object into the
+ * serialized node itself ({"id":..,"type":"Device",<props...>}) rather than
+ * nesting it under a "props" key — tools and query results present nodes as
+ * flat records. graph_to_json() projects the whole graph as
+ * {"nodes":[...],"edges":[{"type","from","to"},...]} with edges referencing
+ * the numeric node ids of that same snapshot.
+ */
 #include "graph.h"
 
 #include <stdlib.h>

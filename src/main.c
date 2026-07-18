@@ -26,7 +26,12 @@ static void print_usage(const char *argv0)
             "  -h, --help      Show this help and exit.\n"
             "\n"
             "Environment:\n"
-            "  GPU_GRAPH_LOG   error|warn|info|debug|trace (default: info)\n",
+            "  GPU_GRAPH_LOG           error|warn|info|debug|trace (default: info)\n"
+            "  GPU_GRAPH_REFRESH_MS    Snapshot cache TTL in ms (default: 1000;\n"
+            "                          0 rebuilds on every call).\n"
+            "  GPU_GRAPH_FULL_CMDLINE  Set to 1 to expose full process command\n"
+            "                          lines (default: argv[0] basename only —\n"
+            "                          full cmdlines can contain secrets).\n",
             argv0);
 }
 

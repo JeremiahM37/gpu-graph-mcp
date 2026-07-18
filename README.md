@@ -184,6 +184,8 @@ and avoiding re-dumping verbose CLI output for every question.
 | Variable | Values | Default | Purpose |
 | --- | --- | --- | --- |
 | `GPU_GRAPH_LOG` | `error`/`warn`/`info`/`debug`/`trace` | `info` | Log verbosity (stderr only) |
+| `GPU_GRAPH_REFRESH_MS` | milliseconds | `1000` | Snapshot cache TTL — how long a built graph is served before backends are re-polled (`0` = rebuild on every call) |
+| `GPU_GRAPH_FULL_CMDLINE` | `1`/`true` to enable | off | **Privacy**: expose full process command lines in `Process` nodes. Off, only the argv[0] basename is shown — full command lines can contain secrets (tokens, passwords, URLs) that would flow to the MCP client |
 
 > Diagnostics go to **stderr only** — stdout is reserved exclusively for the MCP
 > transport.
